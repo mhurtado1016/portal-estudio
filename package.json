@@ -1,0 +1,11 @@
+{
+  "name": "portal-estudio",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Portal de estudio con seguimiento de avance (sitio estático + Supabase)",
+  "scripts": {
+    "build": "node generar-config.js",
+    "dev": "node generar-config.js && npx serve public"
+  },
+  "engines": { "node": ">=18" }
+}
