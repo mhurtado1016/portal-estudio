@@ -702,13 +702,15 @@ function vistaEval(m) {
     const det = Object.fromEntries((r.detalle || []).map(d => [d.id, d]));
     ps.forEach((p, i) => {
       const d = det[p.id]; if (!d) return;
-      $(`#op-${i}-${d.correcta}`)?.classList.add('bien');
-      if (resp[i] !== d.correcta) $(`#op-${i}-${resp[i]}`)?.classList.add('mal');
-      const x = $(`#ex-${i}`); x.className = 'exp'; x.textContent = (resp[i] === d.correcta ? 'Correcto. ' : 'Incorrecto. ') + (d.explicacion || '');
+      // sin aprobar, el servidor solo dice si acertó: no llegan "correcta" ni "explicacion"
+      const acierto = d.acierto ?? resp[i] === d.correcta;
+      if (d.correcta != null) $(`#op-${i}-${d.correcta}`)?.classList.add('bien');
+      $(`#op-${i}-${resp[i]}`)?.classList.add(acierto ? 'bien' : 'mal');
+      const x = $(`#ex-${i}`); x.className = 'exp'; x.textContent = (acierto ? 'Correcto. ' : 'Incorrecto. ') + (d.explicacion || '');
       document.querySelectorAll(`input[name=q${i}]`).forEach(el => el.disabled = true);
     });
     const ok = r.aprobada, i = S.curso.modulos.indexOf(m), sig = S.curso.modulos[i + 1];
-    $('#resultado').innerHTML = `<div class="res"><div class="grande">${r.nota}%</div><div><b>${ok ? 'Evaluación aprobada' : 'Aún no alcanzas la nota mínima (' + r.notaMinima + '%)'}</b><br>${r.correctas} de ${r.total} respuestas correctas. Mejor nota: ${c.e[m.id].mejor}%.</div>
+    $('#resultado').innerHTML = `<div class="res"><div class="grande">${r.nota}%</div><div><b>${ok ? 'Evaluación aprobada' : 'Aún no alcanzas la nota mínima (' + r.notaMinima + '%)'}</b><br>${r.correctas} de ${r.total} respuestas correctas. Mejor nota: ${c.e[m.id].mejor}%.${(r.detalle || []).some(d => d.correcta == null) ? '<br>Las respuestas correctas y las explicaciones se muestran cuando apruebes.' : ''}</div>
       <div class="nav" style="display:flex;gap:10px;flex-wrap:wrap"><button type="button" id="bRep">Repetir evaluación</button>${ok && sig ? `<a class="btn p" href="${enl(sig.id)}">Ir al módulo ${i + 2}</a>` : ''}</div></div>`;
     $('#bRep').addEventListener('click', () => vistaEval(m));
     $('#bEnviar').hidden = true; $('#faltan').textContent = '';
