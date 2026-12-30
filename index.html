@@ -845,16 +845,24 @@ async function vistaCatalogo() {
   </div></section>
   <section class="band alt"><div class="in"><div class="sec-h"><div><span class="eti">Catálogo</span><h2>Mis cursos</h2><p>Continúa donde lo dejaste o empieza una ruta nueva.</p></div></div><ol class="rej" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))">${S.cursos.map(tarjeta).join('')}</ol></div></section>
   ${bloqueAyuda()}`;
-  try {   // resumen ligero: secciones completadas sobre secciones del curso
-    const [sec, mias] = await Promise.all([
+  try {   // resumen ligero: mismo cálculo que global(), secciones más evaluaciones aprobadas
+    const [sec, mias, preg, apro] = await Promise.all([
       todas(() => sb.from('secciones').select('curso_id,modulo_id,id').order('curso_id').order('modulo_id').order('id')),
-      todas(() => sb.from('secciones_completadas').select('curso_id,seccion_id').eq('user_id', S.uid).order('curso_id').order('seccion_id'))
+      todas(() => sb.from('secciones_completadas').select('curso_id,modulo_id,seccion_id').eq('user_id', S.uid).order('curso_id').order('modulo_id').order('seccion_id')),
+      todas(() => sb.from('preguntas').select('curso_id,modulo_id,id').order('curso_id').order('modulo_id').order('id')),
+      todas(() => sb.from('intentos_evaluacion').select('curso_id,modulo_id').eq('user_id', S.uid).eq('aprobada', true).order('creado_en'))
     ]);
+    const clave = (...p) => p.join('\u0000');
+    const leidas = new Set(mias.map(x => clave(x.curso_id, x.modulo_id, x.seccion_id)));
+    const aprobadas = new Set(apro.map(x => clave(x.curso_id, x.modulo_id)));
     S.resumen = {};
     for (const c of S.cursos) {
-      const total = sec.filter(s => s.curso_id === c.id).length, hechas = mias.filter(s => s.curso_id === c.id).length;
-      const mods = new Set(sec.filter(s => s.curso_id === c.id).map(s => s.modulo_id)).size;
-      S.resumen[c.id] = { total, hechas, mods, pct: total ? Math.round(hechas / total * 100) : 0 };
+      const secs = sec.filter(s => s.curso_id === c.id), total = secs.length;
+      const hechas = secs.filter(s => leidas.has(clave(c.id, s.modulo_id, s.id))).length;
+      const mods = new Set(secs.map(s => s.modulo_id));
+      const evs = [...new Set(preg.filter(p => p.curso_id === c.id && mods.has(p.modulo_id)).map(p => p.modulo_id))];
+      const pasos = total + evs.length, avance = hechas + evs.filter(m => aprobadas.has(clave(c.id, m))).length;
+      S.resumen[c.id] = { total, hechas, mods: mods.size, pct: pasos ? Math.round(avance / pasos * 100) : 0 };
     }
     for (const c of S.cursos) {
       const el = document.getElementById('res-' + c.id); if (!el) continue;

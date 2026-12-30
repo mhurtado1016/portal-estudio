@@ -1,0 +1,30 @@
+# Sitio estático: se publica la raíz del repositorio, sin build.
+# config.js ya está en el repositorio.
+[build]
+  publish = "."
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    X-Frame-Options = "DENY"
+
+[[headers]]
+  for = "/config.js"
+  [headers.values]
+    Cache-Control = "no-store"
+
+# Archivos del repositorio que la página no usa y no deben descargarse.
+# curso.json incluye las respuestas de las evaluaciones.
+[[redirects]]
+  from = "/curso.json"
+  to = "/404.html"
+  status = 404
+  force = true
+
+[[redirects]]
+  from = "/supabase/*"
+  to = "/404.html"
+  status = 404
+  force = true
