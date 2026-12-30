@@ -801,7 +801,9 @@ body{width:297mm;height:209mm;font-family:"Segoe UI",system-ui,sans-serif;color:
 .f div{border-top:.3mm solid #0f1f3d;padding-top:1.5mm;font-size:9.5pt;font-weight:700}.f small{display:block;font-weight:400;color:#5b6b82}
 .sello{width:36mm;height:36mm;margin:auto;border-radius:50%;background:#0a5bd3;color:#fff;border:1.5mm double #fff;outline:.6mm solid #0a5bd3;display:grid;place-content:center;font-size:8pt;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
 .sello b{display:block;font-size:20pt;line-height:1;margin:1mm 0 2.5mm}
-.pie{margin-top:4mm;font-size:9pt;color:#5b6b82}.pie code{font-size:11pt;font-weight:700;color:#0f1f3d;background:#eef4fd;padding:.5mm 2.5mm;border-radius:1mm}`;
+.pie{margin-top:4mm;font-size:9pt;color:#5b6b82}.pie code{font-size:11pt;font-weight:700;color:#0f1f3d;background:#eef4fd;padding:.5mm 2.5mm;border-radius:1mm}
+/* al imprimir: con holgura para caber en una sola hoja, A4 o carta, aun con márgenes */
+@media print{html,body{width:auto;height:auto}.hoja{width:255mm;height:185mm;margin:calc((100vh - 185mm) / 2) auto 0;break-inside:avoid}}`;
 function htmlCertificado(c) {
   const msg = FELICITACION[c.curso_id] || '¡Felicitaciones! Empezaste, seguiste y terminaste, que es mucho más de lo que hace la mayoría con sus propósitos de año nuevo.';
   const dato = (v, t) => `<div><b>${esc(v)}</b>${t}</div>`;
