@@ -66,6 +66,9 @@ pre,.scroll{overflow-x:auto}
 .yo .nom{white-space:nowrap;max-width:16ch;overflow:hidden;text-overflow:ellipsis}.yo{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;color:var(--mut)}
 .yo .av{width:32px;height:32px;border-radius:50%;background:var(--sea);color:var(--mag);display:grid;place-items:center;font-weight:800;font-size:13px}
 #bSalir{min-height:36px;padding:6px 12px;font-size:13px}
+.menu{position:relative}.menu summary{cursor:pointer;list-style:none;padding:4px 6px;border-radius:8px;min-height:40px}.menu summary::-webkit-details-marker{display:none}.menu summary:hover{background:var(--soft)}
+.menu .ops{position:absolute;right:0;top:calc(100% + 6px);min-width:220px;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:var(--sh2);padding:6px;z-index:20}
+.menu .ops a{display:block;padding:10px 12px;border-radius:8px;text-decoration:none;font-weight:600;font-size:14.5px;white-space:nowrap}.menu .ops a:hover{background:var(--sea);color:var(--mag)}
 @media(max-width:1240px){.yo .nom{display:none}}@media(max-width:1060px){.top nav{display:none}}
 @media(max-width:560px){.marca small{display:none}.cta-top #ctaTop{display:none}}
 .aviso{background:#fdf3e7;color:var(--brn);border-bottom:1px solid #f5dfc2;padding:10px max(5vw,16px);font-weight:600;font-size:15px}
@@ -74,7 +77,7 @@ pre,.scroll{overflow-x:auto}
 <header class="top"><div class="in">
   <a class="marca" href="#inicio"><span class="logo"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6.5 10 3l7 3.5-7 3.5z" fill="#fff"/><path d="M5.5 9v4.2c0 1.2 2 2.3 4.5 2.3s4.5-1.1 4.5-2.3V9" fill="none" stroke="#fff" stroke-width="1.6"/></svg></span><span><span id="tMarca">Portal de estudio</span><small>Formación técnica</small></span></a>
   <nav aria-label="Principal"><a href="#inicio" id="lnkInicio" hidden>Mi ruta</a><a href="#inicio" id="lnkMods" hidden data-ancla="modulos">Módulos</a><a href="#inicio" id="lnkLect" hidden data-ancla="lecturas">Lecturas</a><a href="#seguimiento" id="lnkSeg" hidden>Seguimiento</a><a href="#ayuda" id="lnkAyuda" data-ancla="ayuda">Soporte</a></nav>
-  <div class="cta-top"><a class="btn p" id="ctaTop" href="#inicio" hidden>Continuar</a><span class="yo" id="yoBox" hidden><span class="av" id="yoAv"></span><span class="nom" id="yo"></span></span><button id="bSalir" hidden>Salir</button></div>
+  <div class="cta-top"><a class="btn p" id="ctaTop" href="#inicio" hidden>Continuar</a><details class="menu" id="yoBox" hidden><summary class="yo" aria-label="Menú de usuario"><span class="av" id="yoAv"></span><span class="nom" id="yo"></span><span aria-hidden="true">▾</span></summary><div class="ops"><a href="#certificados">Mis cursos terminados</a></div></details><button id="bSalir" hidden>Salir</button></div>
 </div></header>
 <div class="aviso" id="aviso" role="status"></div>
 
@@ -171,7 +174,7 @@ article h2{font-size:clamp(26px,3vw,36px);margin-bottom:22px}
 <style>
 /* Evaluación */
 .q{border:1px solid var(--line);border-radius:var(--r);margin:0 0 18px;padding:18px 20px;background:var(--card);box-shadow:var(--sh)}
-.q legend{font-weight:700;font-size:17px;padding:0 6px;margin-inline-start:-6px}
+.q legend{float:left;width:100%;padding:0;margin:0 0 6px;font-weight:700;font-size:17px;line-height:1.45}.q legend+*{clear:both}
 .op{display:flex;gap:12px;align-items:center;min-height:48px;padding:10px 14px;border:1px solid var(--line);border-radius:10px;margin-top:8px;cursor:pointer;background:var(--card);transition:border-color .15s,background .15s}
 .op:hover{border-color:#bfd2f2;background:#fafcff}
 .op input{width:18px;height:18px;accent-color:var(--mag);flex:none}
@@ -838,6 +841,25 @@ async function vistaCertificado(yo) {
   $('#bImp').addEventListener('click', () => doc.contentWindow.print());
 }
 
+/* ---------- Vista: mis cursos terminados ---------- */
+async function vistaTerminados(yo) {
+  pantallaCarga('Buscando tus cursos terminados', '');
+  // si los certificados no están activados, igual se listan los cursos al 100 %
+  const [certs] = await Promise.all([
+    todas(() => sb.from('certificados').select('codigo,curso_id,curso_titulo,promedio,terminado_en').eq('user_id', S.uid).order('terminado_en', { ascending: false })).catch(() => []),
+    calcularResumen()
+  ]);
+  if (yo !== S.nav) return;
+  const conCert = new Set(certs.map(c => c.curso_id));
+  const lista = [...certs, ...S.cursos.filter(c => S.resumen[c.id]?.pct === 100 && !conCert.has(c.id)).map(c => ({ curso_id: c.id, curso_titulo: c.titulo }))];
+  const tarjeta = c => `<li><div class="tarj"><span class="cab"><span class="num ok">${IC.medalla}</span><span class="chip ok">Terminado</span></span>
+    <span class="t">${esc(c.curso_titulo)}</span>
+    <span class="d">${c.codigo ? `Terminado el ${esc(fechaCorta(Date.parse(c.terminado_en)))}${c.promedio == null ? '' : ' · promedio ' + c.promedio + ' %'}<br>Código <code>${esc(c.codigo)}</code>` : 'Todavía no has generado el certificado.'}</span>
+    ${S.cursos.some(x => x.id === c.curso_id) ? `<a class="btn p" href="#${esc(encodeURIComponent(c.curso_id))}/certificado">${c.codigo ? 'Ver certificado' : 'Generar certificado'}</a>` : '<span class="chip">El curso ya no está disponible</span>'}</div></li>`;
+  app.innerHTML = `<section class="band alt"><div class="in"><div class="sec-h"><div><span class="eti">Mi historial</span><h2>Mis cursos terminados</h2><p>Aquí quedan los cursos que completaste y sus certificados.</p></div><a class="btn" href="#inicio">Volver a mis cursos</a></div>
+    ${lista.length ? `<ol class="rej">${lista.map(tarjeta).join('')}</ol>` : '<p class="vacio">Todavía no has terminado ningún curso. El primero está más cerca de lo que crees.</p>'}</div></section>`;
+}
+
 /* ---------- Vista: seguimiento (administradores) ---------- */
 function filaParticipante(t) {
   const c = t.c, g = global(c);
@@ -1005,7 +1027,20 @@ async function vistaCatalogo() {
   </div></section>
   <section class="band alt"><div class="in"><div class="sec-h"><div><span class="eti">Catálogo</span><h2>Mis cursos</h2><p>Continúa donde lo dejaste o empieza una ruta nueva.</p></div></div><ol class="rej" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))">${S.cursos.map(tarjeta).join('')}</ol></div></section>
   ${bloqueAyuda()}`;
-  try {   // resumen ligero: mismo cálculo que global(), secciones más evaluaciones aprobadas
+  try {
+    await calcularResumen();
+    for (const c of S.cursos) {
+      const el = document.getElementById('res-' + c.id); if (!el) continue;
+      el.textContent = resumenTxt(S.resumen[c.id]);
+      el.nextElementSibling.firstElementChild.firstElementChild.style.width = S.resumen[c.id].pct + '%';
+      el.nextElementSibling.querySelector('.pc').textContent = S.resumen[c.id].pct + '%';
+    }
+    const tot = k => Object.values(S.resumen).reduce((a, r) => a + r[k], 0);
+    if ($('#mSecc')) { $('#mSecc').textContent = tot('hechas'); $('#mTot').textContent = tot('total'); $('#mMods').textContent = tot('mods'); }
+  } catch (e) { console.warn(e); }
+}
+// resumen ligero: mismo cálculo que global(), secciones más evaluaciones aprobadas
+async function calcularResumen() {
     const [sec, mias, preg, apro] = await Promise.all([
       todas(() => sb.from('secciones').select('curso_id,modulo_id,id').order('curso_id').order('modulo_id').order('id')),
       todas(() => sb.from('secciones_completadas').select('curso_id,modulo_id,seccion_id').eq('user_id', S.uid).order('curso_id').order('modulo_id').order('seccion_id')),
@@ -1024,15 +1059,6 @@ async function vistaCatalogo() {
       const pasos = total + evs.length, avance = hechas + evs.filter(m => aprobadas.has(clave(c.id, m))).length;
       S.resumen[c.id] = { total, hechas, mods: mods.size, pct: pasos ? Math.round(avance / pasos * 100) : 0 };
     }
-    for (const c of S.cursos) {
-      const el = document.getElementById('res-' + c.id); if (!el) continue;
-      el.textContent = resumenTxt(S.resumen[c.id]);
-      el.nextElementSibling.firstElementChild.firstElementChild.style.width = S.resumen[c.id].pct + '%';
-      el.nextElementSibling.querySelector('.pc').textContent = S.resumen[c.id].pct + '%';
-    }
-    const tot = k => Object.values(S.resumen).reduce((a, r) => a + r[k], 0);
-    if ($('#mSecc')) { $('#mSecc').textContent = tot('hechas'); $('#mTot').textContent = tot('total'); $('#mMods').textContent = tot('mods'); }
-  } catch (e) { console.warn(e); }
 }
 function resumenTxt(r) { return `${r.mods} ${r.mods === 1 ? 'módulo' : 'módulos'} · ${r.hechas} de ${r.total} ${r.total === 1 ? 'sección completada' : 'secciones completadas'}`; }
 
@@ -1051,6 +1077,7 @@ async function ruta(inicial) {
       if (S.cursos.length === 1) { location.replace('#' + encodeURIComponent(S.cursos[0].id) + '/'); return; }
       vistaCatalogo(); return;
     }
+    if (cabeza === 'certificados') { await vistaTerminados(yo); return; }
     if (cabeza === 'seguimiento') {
             const cid = resto || S.curso?.curso.id || S.cursos[0].id;
       if (!S.cursos.some(c => c.id === cid)) { location.replace('#seguimiento'); return; }
@@ -1077,7 +1104,7 @@ async function ruta(inicial) {
 }
 /* Encabezado y pie: estado activo, llamado a la acción y accesos rápidos */
 function actualizarMarco() {
-  const h = location.hash, enCurso = !!S.curso && !/^#(cursos|inicio)?$/.test(h) && !/^#seguimiento/.test(h);
+  const h = location.hash, enCurso = !!S.curso && !/^#(cursos|inicio|certificados)?$/.test(h) && !/^#seguimiento/.test(h);
   const esInicio = !!S.curso && h === enl('');
   for (const a of document.querySelectorAll('.top nav a')) a.removeAttribute('aria-current');
   if (/^#seguimiento/.test(h)) $('#lnkSeg').setAttribute('aria-current', 'page');
@@ -1207,6 +1234,9 @@ async function iniciar(session) {
   ruta(true);
 }
 
+// el menú se cierra al elegir una opción, al hacer clic fuera o con Escape
+document.addEventListener('click', e => { const m = $('#yoBox'); if (m.open && (!m.contains(e.target) || e.target.closest('.ops a'))) m.open = false; });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') $('#yoBox').open = false; });
 $('#bSalir').addEventListener('click', async () => { await sb.auth.signOut(); location.hash = ''; location.reload(); });
 
 if (!sb) {
