@@ -613,6 +613,59 @@ function dibujarMapa() {
   roMapa = new ResizeObserver(draw); roMapa.observe(svg);
 }
 
+/* ---------- Recordatorio sobre el uso de IA (evaluaciones y prácticas) ---------- */
+const IA_EVALUACION = [
+  'Ey, sin ChatGPT. Te estamos viendo (mentira, pero igual).',
+  'Responde tú. Si te va mal, se repite y ya, nadie se ha muerto por eso.',
+  'Sí, sabemos que tienes otra pestaña abierta.',
+  'Pilas: el día que se caiga producción no te van a preguntar qué habría dicho el chat.',
+  'Con lo que te sepas. Así sea poquito.',
+  'Si la IA pasa el examen, ¿a quién felicitamos?',
+  'Lee bien la pregunta. No, en serio, léela completa.',
+  'Nada de soplarle la pregunta al robot.',
+  '¿Que no te acuerdas? Vuelve a la lectura, que no se gasta.',
+  'Aquí perder no cuesta nada. Aprovecha.',
+  'Dale con confianza. Peores respuestas hemos visto en una reunión.',
+  'El pastel es para quien lo hornea, y esta evaluación es tuya.',
+  'Ya sé, copiar y pegar es tentador. Aguanta.',
+  'Si vas a adivinar, por lo menos adivina tú.',
+  'Acuérdate de que después toca hacerlo de verdad, con el jefe al lado.',
+  'No le preguntes a la IA. Ella contesta muy segura y a veces se inventa todo.',
+  'Un tinto, respiras y contestas.',
+  'Trampa hecha aquí, hueco que aparece en el proyecto.',
+  'Tu nota, tu cabeza. Así de simple.',
+  'Esto es entre tú y las preguntas. No metas a terceros.'
+];
+const IA_PRACTICA = [
+  'Escribe el código tú, aunque te demores. Para eso es la práctica.',
+  '¿Salió error? Bien. Léelo antes de salir corriendo a pegarlo en el chat.',
+  'Que la IA no te haga la tarea, que después el que sustenta eres tú.',
+  'Peléale un rato. Veinte minutos atascado enseñan un montón.',
+  'Si copias todo y funciona, qué bien. ¿Y mañana qué?',
+  'Cuéntale el problema a alguien, o a la matera. A veces uno solo se responde.',
+  'Se vale demorarse. No se vale no entender.',
+  'Ese punto y coma que te falta lo vas a encontrar tú. Fe.',
+  'Nadie aprendió a manejar viendo manejar al taxista.',
+  'Primero intenta. Después pregunta. En ese orden, porfa.',
+  'Romper cosas está permitido. Para eso es tu repositorio.',
+  'Pídele a la IA que te explique, no que te lo haga. Se nota la diferencia.',
+  'Si no sabes qué hace esa línea, todavía no has terminado.',
+  'El primer intento casi siempre sale feo. Normal.',
+  'Ojo con pegar código que no leíste. Así empiezan las historias de terror.',
+  'Haz el commit cuando funcione y puedas decir por qué.',
+  'Ánimo, que el compilador regaña a todo el mundo por igual.',
+  '¿Atascado? Para, toma agua y vuelve. Sirve más de lo que parece.',
+  'Lo que hoy te cuesta una tarde, la otra semana lo haces en diez minutos.',
+  'Con tus manitas. El proyecto es tuyo.'
+];
+const ultimoAviso = new Map();               // evita repetir el mismo mensaje dos veces seguidas
+function avisoIA(lista) {
+  let i = Math.floor(Math.random() * lista.length);
+  if (i === ultimoAviso.get(lista)) i = (i + 1) % lista.length;
+  ultimoAviso.set(lista, i);
+  return `<p class="exp" role="note" style="margin:0 0 20px">🤖🚫 ${lista[i]}</p>`;
+}
+
 /* ---------- Vista: módulo y sección ---------- */
 function cabeceraModulo(m) {
   const i = S.curso.modulos.indexOf(m), e = estado(m);
@@ -632,7 +685,7 @@ function vistaSeccion(m, s) {
   app.innerHTML = `${cabeceraModulo(m)}
   <section class="band"><div class="in mod">
     <nav class="idx" aria-label="Secciones del módulo"><details open id="idxDet"><summary>Secciones (${m.secciones.length})</summary><div id="idxL">${indice(m, s.id)}</div></details></nav>
-    <article><h2>${esc(s.titulo)}</h2><div class="mdw"><div id="mdHost"></div></div>
+    <article><h2>${esc(s.titulo)}</h2>${s.id === 'practica-paso-a-paso' ? avisoIA(IA_PRACTICA) : ''}<div class="mdw"><div id="mdHost"></div></div>
       <div class="pie"><div class="nav">${prev ? `<a class="btn" href="${enl(m.id + '-' + prev.id)}">← Anterior</a>` : ''}<a class="btn" href="${esc(nextHref)}">Siguiente →</a></div>
       <div id="accion"></div></div>
     </article></div></section>`;
@@ -680,6 +733,7 @@ function vistaEval(m) {
     <nav class="idx" aria-label="Secciones del módulo"><details open id="idxDet"><summary>Secciones (${m.secciones.length})</summary><div id="idxL">${indice(m, 'evaluacion')}</div></details></nav>
     <article><h2>Evaluación del módulo</h2>
       <p>${ps.length} preguntas de selección múltiple. Se aprueba con ${min}% o más; puedes repetirla y se conserva tu mejor nota.${e.ev ? ` Intentos: ${e.ev.intentos}, mejor nota: ${e.ev.mejor}%.` : ''}</p>
+      ${avisoIA(IA_EVALUACION)}
       <div id="resultado"></div>
       <form id="fEval">${preguntas}<div class="pie"><span id="faltan"></span><button class="p" type="submit" id="bEnviar">Enviar respuestas</button></div></form>
     </article></div></section>`;
