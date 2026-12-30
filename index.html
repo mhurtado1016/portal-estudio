@@ -267,6 +267,9 @@ const sb = (window.supabase && CFG.supabaseUrl && CFG.supabaseAnonKey)
 const S = { curso: null, cursos: [], cache: {}, prog: { cursos: {} }, listo: false, uid: null, nav: 0,
   nombre: '', editor: false, todos: [], sel: null };
 
+// Cursos que se listan: los ocultos solo se administran desde Seguimiento.
+const visibles = () => S.cursos.filter(c => c.publicado);
+
 /* ---------- Validación del JSON del curso ---------- */
 const ID = /^[A-Za-z0-9][A-Za-z0-9-]{0,47}$/;
 function validar(j) {
@@ -558,11 +561,11 @@ function vistaInicio() {
   app.innerHTML = `
   <section class="hero band"><div class="in">
     <div>
-      ${S.cursos.length > 1 ? '<a class="v" href="#cursos">← Mis cursos</a><br>' : ''}
+      ${visibles().length > 1 ? '<a class="v" href="#cursos">← Mis cursos</a><br>' : ''}
       <span class="eti">Ruta de aprendizaje</span>
       <h1>${esc(cur.titulo)}</h1>
       <p class="desc">${esc(cur.descripcion || 'Avanza módulo a módulo: lee cada sección, practica y aprueba la evaluación para desbloquear el siguiente.')}</p>
-      <div class="acc">${sig ? `<a class="btn p" href="${esc(sig.href)}">${g.pct ? 'Continuar curso' : 'Empezar curso'} ${IC.flecha}</a>` : `<a class="btn p" href="${enl('certificado')}">Ver mi certificado ${IC.medalla}</a>`}
+      <div class="acc">${sig ? `<a class="btn p" href="${esc(sig.href)}">${g.pct ? 'Continuar curso' : 'Empezar curso'} ${IC.flecha}</a>` : `<a class="btn p" href="#certificados/${esc(encodeURIComponent(S.curso.curso.id))}">Ver mi certificado ${IC.medalla}</a>`}
         <a class="btn s" href="#inicio" data-ancla="modulos">Conocer el temario</a></div>
       <div class="metricas">
         <div><b class="az">${g.pct}%</b><span>${S.nombre ? 'tu avance, ' + esc(S.nombre.split(' ')[0]) : 'tu avance'}</span></div>
@@ -672,7 +675,7 @@ function avisoIA(lista) {
 /* ---------- Vista: módulo y sección ---------- */
 function cabeceraModulo(m) {
   const i = S.curso.modulos.indexOf(m), e = estado(m);
-  return `<section class="band mh"><div class="in"><nav class="migas" aria-label="Ruta de navegación">${S.cursos.length > 1 ? '<a href="#cursos">Mis cursos</a><span>/</span>' : ''}<a href="${enl('')}">${esc(S.curso.curso.titulo)}</a><span>/</span><span>Módulo ${numMod(m, i)}</span></nav><span class="eti">Módulo ${numMod(m, i)} de ${S.curso.modulos.length}</span><h1>${esc(titMod(m))}</h1>
+  return `<section class="band mh"><div class="in"><nav class="migas" aria-label="Ruta de navegación">${visibles().length > 1 ? '<a href="#cursos">Mis cursos</a><span>/</span>' : ''}<a href="${enl('')}">${esc(S.curso.curso.titulo)}</a><span>/</span><span>Módulo ${numMod(m, i)}</span></nav><span class="eti">Módulo ${numMod(m, i)} de ${S.curso.modulos.length}</span><h1>${esc(titMod(m))}</h1>
   <div class="meta"><span style="display:inline-flex;gap:6px;align-items:center">${IC.reloj}${esc(textoDuracion(m.duracion))}</span><span style="display:inline-flex;gap:6px;align-items:center">${IC.libro}${m.secciones.length} secciones</span><span class="bar" id="mhBar"><i style="width:${e.pct}%"></i></span><b id="mhPct">${e.pct}% completado</b></div>${e.pct < 100 && pendienteAnterior(m) ? avisoBloqueo(pendienteAnterior(m)) : ''}</div></section>`;
 }
 function indice(m, actual) {
@@ -768,7 +771,7 @@ function vistaEval(m) {
     });
     const ok = r.aprobada, i = S.curso.modulos.indexOf(m), sig = S.curso.modulos[i + 1];
     $('#resultado').innerHTML = `<div class="res"><div class="grande">${r.nota}%</div><div><b>${ok ? 'Evaluación aprobada' : 'Aún no alcanzas la nota mínima (' + r.notaMinima + '%)'}</b><br>${r.correctas} de ${r.total} respuestas correctas. Mejor nota: ${c.e[m.id].mejor}%.${(r.detalle || []).some(d => d.correcta == null) ? '<br>Las respuestas correctas y las explicaciones se muestran cuando apruebes.' : ''}</div>
-      <div class="nav" style="display:flex;gap:10px;flex-wrap:wrap"><button type="button" id="bRep">Repetir evaluación</button>${ok && sig ? `<a class="btn p" href="${enl(sig.id)}">Ir al módulo ${i + 2}</a>` : ''}${siguiente() ? '' : `<a class="btn p" href="${enl('certificado')}">Ver mi certificado</a>`}</div></div>`;
+      <div class="nav" style="display:flex;gap:10px;flex-wrap:wrap"><button type="button" id="bRep">Repetir evaluación</button>${ok && sig ? `<a class="btn p" href="${enl(sig.id)}">Ir al módulo ${i + 2}</a>` : ''}${siguiente() ? '' : `<a class="btn p" href="#certificados/${esc(encodeURIComponent(S.curso.curso.id))}">Ver mi certificado</a>`}</div></div>`;
     $('#bRep').addEventListener('click', () => vistaEval(m));
     $('#bEnviar').hidden = true; $('#faltan').textContent = '';
     $('#resultado').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -819,19 +822,19 @@ function htmlCertificado(c) {
 </div></body></html>`;
 }
 let roCert = null;
-async function vistaCertificado(yo) {
-  const curso = S.curso.curso;
-  pantallaCarga('Preparando tu certificado', curso.titulo);
-  const { data, error } = await sb.rpc('emitir_certificado', { p_curso: curso.id });
+async function vistaCertificado(yo, cid) {
+  pantallaCarga('Preparando tu certificado', S.cursos.find(c => c.id === cid)?.titulo);
+  // si ya se emitió, la función lo devuelve aunque el curso esté oculto
+  const { data, error } = await sb.rpc('emitir_certificado', { p_curso: cid });
   if (yo !== S.nav) return;
   if (error) {
     const falta = error.code === 'PGRST202';
-    app.innerHTML = `<section class="carga band"><div><h1>Aún no hay certificado</h1><p>${esc(falta ? 'Falta activar los certificados en la base de datos. Avisa al administrador del portal.' : error.message)}</p><p><a class="btn p" href="${enl('')}">Volver al curso</a></p></div></section>`;
+    app.innerHTML = `<section class="carga band"><div><h1>Aún no hay certificado</h1><p>${esc(falta ? 'Falta activar los certificados en la base de datos. Avisa al administrador del portal.' : error.message)}</p><p><a class="btn p" href="#inicio">Volver a mis cursos</a></p></div></section>`;
     return;
   }
   app.innerHTML = `<section class="band alt"><div class="in">
     <div class="sec-h"><div><span class="eti">Certificado</span><h2>¡Lo lograste!</h2><p>Para guardarlo, pulsa el botón y elige «Guardar como PDF».</p></div>
-      <div style="display:flex;gap:10px;flex-wrap:wrap"><a class="btn" href="${enl('')}">Volver al curso</a><button class="p" id="bImp">Imprimir o guardar PDF</button></div></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap"><a class="btn" href="#certificados">Mis cursos terminados</a><button class="p" id="bImp">Imprimir o guardar PDF</button></div></div>
     <div id="certCaja" style="overflow:hidden;box-shadow:var(--sh2);background:#fff"><iframe id="certDoc" title="Certificado" style="border:0;width:1123px;height:795px;transform-origin:0 0;display:block"></iframe></div>
   </div></section>`;
   const caja = $('#certCaja'), doc = $('#certDoc');
@@ -851,11 +854,11 @@ async function vistaTerminados(yo) {
   ]);
   if (yo !== S.nav) return;
   const conCert = new Set(certs.map(c => c.curso_id));
-  const lista = [...certs, ...S.cursos.filter(c => S.resumen[c.id]?.pct === 100 && !conCert.has(c.id)).map(c => ({ curso_id: c.id, curso_titulo: c.titulo }))];
+  const lista = [...certs, ...visibles().filter(c => S.resumen[c.id]?.pct === 100 && !conCert.has(c.id)).map(c => ({ curso_id: c.id, curso_titulo: c.titulo }))];
   const tarjeta = c => `<li><div class="tarj"><span class="cab"><span class="num ok">${IC.medalla}</span><span class="chip ok">Terminado</span></span>
     <span class="t">${esc(c.curso_titulo)}</span>
     <span class="d">${c.codigo ? `Terminado el ${esc(fechaCorta(Date.parse(c.terminado_en)))}${c.promedio == null ? '' : ' · promedio ' + c.promedio + ' %'}<br>Código <code>${esc(c.codigo)}</code>` : 'Todavía no has generado el certificado.'}</span>
-    ${S.cursos.some(x => x.id === c.curso_id) ? `<a class="btn p" href="#${esc(encodeURIComponent(c.curso_id))}/certificado">${c.codigo ? 'Ver certificado' : 'Generar certificado'}</a>` : '<span class="chip">El curso ya no está disponible</span>'}</div></li>`;
+    <a class="btn p" href="#certificados/${esc(encodeURIComponent(c.curso_id))}">${c.codigo ? 'Ver certificado' : 'Generar certificado'}</a></div></li>`;
   app.innerHTML = `<section class="band alt"><div class="in"><div class="sec-h"><div><span class="eti">Mi historial</span><h2>Mis cursos terminados</h2><p>Aquí quedan los cursos que completaste y sus certificados.</p></div><a class="btn" href="#inicio">Volver a mis cursos</a></div>
     ${lista.length ? `<ol class="rej">${lista.map(tarjeta).join('')}</ol>` : '<p class="vacio">Todavía no has terminado ningún curso. El primero está más cerca de lo que crees.</p>'}</div></section>`;
 }
@@ -1023,9 +1026,9 @@ async function vistaCatalogo() {
   app.innerHTML = `<section class="hero band"><div class="in" style="grid-template-columns:1fr">
     <div><span class="eti">Portal de estudio</span><h1>${S.nombre ? 'Hola, ' + esc(S.nombre.split(' ')[0]) + '.' : 'Bienvenido.'} Elige tu ruta de aprendizaje</h1>
     <p class="desc">Cursos técnicos organizados en módulos, con lecturas paso a paso, práctica y evaluaciones. Tu avance se guarda automáticamente.</p>
-    <div class="metricas" style="max-width:760px"><div><b class="az">${S.cursos.length}</b><span>${S.cursos.length === 1 ? 'curso disponible' : 'cursos disponibles'}</span></div><div><b id="mSecc">—</b><span>secciones completadas</span></div><div><b id="mTot">—</b><span>secciones en total</span></div><div><b id="mMods">—</b><span>módulos en el catálogo</span></div></div></div>
+    <div class="metricas" style="max-width:760px"><div><b class="az">${visibles().length}</b><span>${visibles().length === 1 ? 'curso disponible' : 'cursos disponibles'}</span></div><div><b id="mSecc">—</b><span>secciones completadas</span></div><div><b id="mTot">—</b><span>secciones en total</span></div><div><b id="mMods">—</b><span>módulos en el catálogo</span></div></div></div>
   </div></section>
-  <section class="band alt"><div class="in"><div class="sec-h"><div><span class="eti">Catálogo</span><h2>Mis cursos</h2><p>Continúa donde lo dejaste o empieza una ruta nueva.</p></div></div><ol class="rej" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))">${S.cursos.map(tarjeta).join('')}</ol></div></section>
+  <section class="band alt"><div class="in"><div class="sec-h"><div><span class="eti">Catálogo</span><h2>Mis cursos</h2><p>Continúa donde lo dejaste o empieza una ruta nueva.</p></div></div><ol class="rej" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))">${visibles().map(tarjeta).join('')}</ol>${visibles().length ? '' : '<p class="vacio">No hay cursos publicados en este momento.</p>'}</div></section>
   ${bloqueAyuda()}`;
   try {
     await calcularResumen();
@@ -1035,7 +1038,7 @@ async function vistaCatalogo() {
       el.nextElementSibling.firstElementChild.firstElementChild.style.width = S.resumen[c.id].pct + '%';
       el.nextElementSibling.querySelector('.pc').textContent = S.resumen[c.id].pct + '%';
     }
-    const tot = k => Object.values(S.resumen).reduce((a, r) => a + r[k], 0);
+    const tot = k => visibles().reduce((a, c) => a + (S.resumen[c.id]?.[k] || 0), 0);
     if ($('#mSecc')) { $('#mSecc').textContent = tot('hechas'); $('#mTot').textContent = tot('total'); $('#mMods').textContent = tot('mods'); }
   } catch (e) { console.warn(e); }
 }
@@ -1070,14 +1073,14 @@ async function ruta(inicial) {
   const h = decodeURIComponent(location.hash.slice(1));
   const corte = h.indexOf('/');
   const cabeza = corte < 0 ? h : h.slice(0, corte), resto = corte < 0 ? '' : h.slice(corte + 1);
-  $('#lnkInicio').textContent = S.cursos.length > 1 ? 'Mis cursos' : 'Mi ruta'; $('#lnkInicio').href = '#cursos';
+  $('#lnkInicio').textContent = visibles().length > 1 ? 'Mis cursos' : 'Mi ruta'; $('#lnkInicio').href = '#cursos';
   try {
     if (!S.cursos.length) { vistaSinCurso(); return; }
     if (cabeza === '' || cabeza === 'inicio' || cabeza === 'cursos') {
-      if (S.cursos.length === 1) { location.replace('#' + encodeURIComponent(S.cursos[0].id) + '/'); return; }
+      if (visibles().length === 1) { location.replace('#' + encodeURIComponent(visibles()[0].id) + '/'); return; }
       vistaCatalogo(); return;
     }
-    if (cabeza === 'certificados') { await vistaTerminados(yo); return; }
+    if (cabeza === 'certificados') { await (resto ? vistaCertificado(yo, resto) : vistaTerminados(yo)); return; }
     if (cabeza === 'seguimiento') {
             const cid = resto || S.curso?.curso.id || S.cursos[0].id;
       if (!S.cursos.some(c => c.id === cid)) { location.replace('#seguimiento'); return; }
@@ -1087,7 +1090,7 @@ async function ruta(inicial) {
     if (!S.cursos.some(c => c.id === cabeza)) { location.replace('#inicio'); return; }
     if (!await abrirCurso(cabeza) || yo !== S.nav) return;
     if (!resto) vistaInicio();
-    else if (resto === 'certificado') await vistaCertificado(yo);
+    else if (resto === 'certificado') location.replace('#certificados/' + encodeURIComponent(cabeza));   // enlaces anteriores
     else {
       const m = [...S.curso.modulos].sort((a, b) => b.id.length - a.id.length).find(m => resto === m.id || resto.startsWith(m.id + '-'));
       if (!m) vistaInicio();
@@ -1104,7 +1107,7 @@ async function ruta(inicial) {
 }
 /* Encabezado y pie: estado activo, llamado a la acción y accesos rápidos */
 function actualizarMarco() {
-  const h = location.hash, enCurso = !!S.curso && !/^#(cursos|inicio|certificados)?$/.test(h) && !/^#seguimiento/.test(h);
+  const h = location.hash, enCurso = !!S.curso && !/^#(cursos|inicio|certificados(\/.*)?)?$/.test(h) && !/^#seguimiento/.test(h);
   const esInicio = !!S.curso && h === enl('');
   for (const a of document.querySelectorAll('.top nav a')) a.removeAttribute('aria-current');
   if (/^#seguimiento/.test(h)) $('#lnkSeg').setAttribute('aria-current', 'page');
@@ -1115,8 +1118,8 @@ function actualizarMarco() {
   if (sig) { cta.href = sig.href; cta.textContent = global().pct ? 'Continuar curso' : 'Empezar curso'; }
   if (!S.listo) return;
   $('#pieTitulo').textContent = CFG.titulo || 'Portal de estudio';
-  $('#pieAccesos').innerHTML = `<li><a href="#cursos">${S.cursos.length > 1 ? 'Mis cursos' : 'Mi ruta'}</a></li>${S.curso ? `<li><a href="${enl('')}" data-ancla="modulos">Módulos</a></li><li><a href="${enl('')}" data-ancla="lecturas">Lecturas</a></li><li><a href="#seguimiento/${esc(encodeURIComponent(S.curso.curso.id))}">Seguimiento</a></li>` : ''}`;
-  $('#pieCursos').innerHTML = S.cursos.map(c => `<li><a href="#${esc(encodeURIComponent(c.id))}/">${esc(c.titulo)}</a></li>`).join('') || '<li>Sin cursos publicados</li>';
+  $('#pieAccesos').innerHTML = `<li><a href="#cursos">${visibles().length > 1 ? 'Mis cursos' : 'Mi ruta'}</a></li>${S.curso ? `<li><a href="${enl('')}" data-ancla="modulos">Módulos</a></li><li><a href="${enl('')}" data-ancla="lecturas">Lecturas</a></li><li><a href="#seguimiento/${esc(encodeURIComponent(S.curso.curso.id))}">Seguimiento</a></li>` : ''}`;
+  $('#pieCursos').innerHTML = visibles().map(c => `<li><a href="#${esc(encodeURIComponent(c.id))}/">${esc(c.titulo)}</a></li>`).join('') || '<li>Sin cursos publicados</li>';
   $('#pieVersion').textContent = S.curso?.curso.version ? 'Versión del contenido: ' + S.curso.curso.version : '';
 }
 document.addEventListener('click', e => {
