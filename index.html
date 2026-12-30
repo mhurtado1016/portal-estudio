@@ -559,7 +559,7 @@ function vistaInicio() {
       <span class="eti">Ruta de aprendizaje</span>
       <h1>${esc(cur.titulo)}</h1>
       <p class="desc">${esc(cur.descripcion || 'Avanza módulo a módulo: lee cada sección, practica y aprueba la evaluación para desbloquear el siguiente.')}</p>
-      <div class="acc">${sig ? `<a class="btn p" href="${esc(sig.href)}">${g.pct ? 'Continuar curso' : 'Empezar curso'} ${IC.flecha}</a>` : `<span class="chip ok" style="font-size:15px;padding:10px 16px">Completaste todo el curso</span>`}
+      <div class="acc">${sig ? `<a class="btn p" href="${esc(sig.href)}">${g.pct ? 'Continuar curso' : 'Empezar curso'} ${IC.flecha}</a>` : `<a class="btn p" href="${enl('certificado')}">Ver mi certificado ${IC.medalla}</a>`}
         <a class="btn s" href="#inicio" data-ancla="modulos">Conocer el temario</a></div>
       <div class="metricas">
         <div><b class="az">${g.pct}%</b><span>${S.nombre ? 'tu avance, ' + esc(S.nombre.split(' ')[0]) : 'tu avance'}</span></div>
@@ -765,12 +765,77 @@ function vistaEval(m) {
     });
     const ok = r.aprobada, i = S.curso.modulos.indexOf(m), sig = S.curso.modulos[i + 1];
     $('#resultado').innerHTML = `<div class="res"><div class="grande">${r.nota}%</div><div><b>${ok ? 'Evaluación aprobada' : 'Aún no alcanzas la nota mínima (' + r.notaMinima + '%)'}</b><br>${r.correctas} de ${r.total} respuestas correctas. Mejor nota: ${c.e[m.id].mejor}%.${(r.detalle || []).some(d => d.correcta == null) ? '<br>Las respuestas correctas y las explicaciones se muestran cuando apruebes.' : ''}</div>
-      <div class="nav" style="display:flex;gap:10px;flex-wrap:wrap"><button type="button" id="bRep">Repetir evaluación</button>${ok && sig ? `<a class="btn p" href="${enl(sig.id)}">Ir al módulo ${i + 2}</a>` : ''}</div></div>`;
+      <div class="nav" style="display:flex;gap:10px;flex-wrap:wrap"><button type="button" id="bRep">Repetir evaluación</button>${ok && sig ? `<a class="btn p" href="${enl(sig.id)}">Ir al módulo ${i + 2}</a>` : ''}${siguiente() ? '' : `<a class="btn p" href="${enl('certificado')}">Ver mi certificado</a>`}</div></div>`;
     $('#bRep').addEventListener('click', () => vistaEval(m));
     $('#bEnviar').hidden = true; $('#faltan').textContent = '';
     $('#resultado').scrollIntoView({ behavior: 'smooth', block: 'start' });
     refrescar();
   });
+}
+
+/* ---------- Certificado de terminación ---------- */
+const FELICITACION = {
+  'microservicios-net10': '¡Felicitaciones! Partiste un monolito en pedazos y lograste que volvieran a hablarse. Sobreviviste a contenedores, colas y errores en rojo, y todavía te quedan ganas de programar. La ciencia no se lo explica.',
+  'frontend-react-siesa': '¡Felicitaciones! Centraste un div a la primera (o casi) y tu tienda sobrevive a una recarga. Peleaste con los tipos hasta que se rindieron. Tu mamá ya puede comprar en ella.'
+};
+const CSS_CERT = `@page{size:A4 landscape;margin:0}
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:297mm;height:209mm;font-family:"Segoe UI",system-ui,sans-serif;color:#0f1f3d;-webkit-print-color-adjust:exact;print-color-adjust:exact;overflow:hidden;background:#fff}
+.hoja{margin:8mm;height:193mm;border:2.5mm solid #0b1b36;outline:.6mm solid #0a5bd3;outline-offset:-5mm;padding:11mm 20mm;text-align:center;display:flex;flex-direction:column;align-items:center}
+.u{font-family:Georgia,serif;font-size:25pt;font-weight:700;color:#0b1b36}
+.lema{font-size:10pt;font-style:italic;color:#5b6b82;margin-top:1mm}
+.t{margin-top:6mm;font-size:11pt;letter-spacing:.35em;text-transform:uppercase;color:#0a5bd3;font-weight:700}
+.p{font-size:12pt;color:#5b6b82;margin-top:4mm}
+.nom{font-family:Georgia,serif;font-size:30pt;margin-top:2mm;padding:0 14mm 1mm;border-bottom:.4mm solid #c9d3e1;max-width:100%;overflow-wrap:anywhere;line-height:1.15}
+.curso{font-size:18pt;font-weight:800;margin-top:2mm}
+.msg{max-width:200mm;font-size:12pt;line-height:1.5;margin-top:4mm}
+.datos{display:flex;gap:14mm;margin-top:5mm;font-size:9.5pt;color:#5b6b82}.datos b{display:block;font-size:14pt;color:#0f1f3d}
+.firmas{margin-top:auto;width:100%;display:grid;grid-template-columns:1fr 40mm 1fr;align-items:end;gap:8mm}
+.f i{font-family:"Segoe Script","Brush Script MT",cursive;font-size:18pt;display:block}
+.f div{border-top:.3mm solid #0f1f3d;padding-top:1.5mm;font-size:9.5pt;font-weight:700}.f small{display:block;font-weight:400;color:#5b6b82}
+.sello{width:36mm;height:36mm;margin:auto;border-radius:50%;background:#0a5bd3;color:#fff;border:1.5mm double #fff;outline:.6mm solid #0a5bd3;display:grid;place-content:center;font-size:8pt;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.sello b{font-size:22pt;line-height:1}
+.pie{margin-top:4mm;font-size:9pt;color:#5b6b82}.pie code{font-size:11pt;font-weight:700;color:#0f1f3d;background:#eef4fd;padding:.5mm 2.5mm;border-radius:1mm}`;
+function htmlCertificado(c) {
+  const msg = FELICITACION[c.curso_id] || '¡Felicitaciones! Empezaste, seguiste y terminaste, que es mucho más de lo que hace la mayoría con sus propósitos de año nuevo.';
+  const dato = (v, t) => `<div><b>${esc(v)}</b>${t}</div>`;
+  return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Certificado ${esc(c.codigo)}</title><style>${CSS_CERT}</style></head><body><div class="hoja">
+<div class="u">Universidad Interplanetaria del Punto y Coma</div><div class="lema">«Compilamos, luego existimos»</div>
+<div class="t">Certificado de supervivencia y terminación</div>
+<div class="p">Con asombro, orgullo y un poco de alivio, se certifica que</div>
+<div class="nom">${esc(c.nombre)}</div>
+<div class="p" style="margin-top:3mm">terminó con éxito el curso</div>
+<div class="curso">${esc(c.curso_titulo)}</div>
+<div class="msg">${esc(msg)}</div>
+<div class="datos">${dato(c.modulos, 'módulos superados')}${c.promedio == null ? '' : dato(c.promedio + ' %', 'promedio')}${dato(fechaCorta(Date.parse(c.terminado_en)), 'fecha de terminación')}</div>
+<div class="firmas">
+<div class="f"><i>Dolores de Cabeza</i><div>Dra. Dolores de Cabeza<small>Decana de Incidentes en Producción</small></div></div>
+<div class="sello">Aprobado<b>;</b>sin IA*</div>
+<div class="f"><i>Kevin Null</i><div>Ing. Kevin Null<small>Rector y sobreviviente de despliegues los viernes</small></div></div></div>
+<div class="pie">Código de verificación <code>${esc(c.codigo)}</code> &nbsp;·&nbsp; *Confiamos en tu palabra.<br>Universidad ficticia. Reconocimiento interno de formación; no es un título académico.</div>
+</div></body></html>`;
+}
+let roCert = null;
+async function vistaCertificado(yo) {
+  const curso = S.curso.curso;
+  pantallaCarga('Preparando tu certificado', curso.titulo);
+  const { data, error } = await sb.rpc('emitir_certificado', { p_curso: curso.id });
+  if (yo !== S.nav) return;
+  if (error) {
+    const falta = error.code === 'PGRST202';
+    app.innerHTML = `<section class="carga band"><div><h1>Aún no hay certificado</h1><p>${esc(falta ? 'Falta activar los certificados en la base de datos. Avisa al administrador del portal.' : error.message)}</p><p><a class="btn p" href="${enl('')}">Volver al curso</a></p></div></section>`;
+    return;
+  }
+  app.innerHTML = `<section class="band alt"><div class="in">
+    <div class="sec-h"><div><span class="eti">Certificado</span><h2>¡Lo lograste!</h2><p>Para guardarlo, pulsa el botón y elige «Guardar como PDF».</p></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap"><a class="btn" href="${enl('')}">Volver al curso</a><button class="p" id="bImp">Imprimir o guardar PDF</button></div></div>
+    <div id="certCaja" style="overflow:hidden;box-shadow:var(--sh2);background:#fff"><iframe id="certDoc" title="Certificado" style="border:0;width:1123px;height:795px;transform-origin:0 0;display:block"></iframe></div>
+  </div></section>`;
+  const caja = $('#certCaja'), doc = $('#certDoc');
+  const ajustar = () => { const k = caja.clientWidth / 1123; doc.style.transform = `scale(${k})`; caja.style.height = 795 * k + 'px'; };
+  roCert?.disconnect(); roCert = new ResizeObserver(ajustar); roCert.observe(caja);
+  doc.srcdoc = htmlCertificado(data);
+  $('#bImp').addEventListener('click', () => doc.contentWindow.print());
 }
 
 /* ---------- Vista: seguimiento (administradores) ---------- */
@@ -784,12 +849,15 @@ async function cargarSeguimiento() {
   const cid = S.curso.curso.id;
   pantallaCarga('Cargando el seguimiento', S.curso.curso.titulo);
   try {
-    const [pf, sc, it] = await Promise.all([
+    const [pf, sc, it, ce] = await Promise.all([
       todas(() => S.editor ? sb.from('perfiles').select('id,nombre,email,rol').order('nombre')
                           : sb.from('participantes').select('id,nombre,rol').order('nombre')),
       todas(() => sb.from('secciones_completadas').select('user_id,modulo_id,seccion_id,completada_en').eq('curso_id', cid).order('user_id').order('completada_en')),
-      todas(() => sb.from('intentos_evaluacion').select('user_id,modulo_id,nota,aprobada,creado_en').eq('curso_id', cid).order('creado_en'))
+      todas(() => sb.from('intentos_evaluacion').select('user_id,modulo_id,nota,aprobada,creado_en').eq('curso_id', cid).order('creado_en')),
+      // si aún no se ha ejecutado certificados.sql, el resto del seguimiento sigue funcionando
+      S.editor ? todas(() => sb.from('certificados').select('codigo,nombre,curso_titulo,promedio,emitido_en').order('emitido_en', { ascending: false })).catch(() => null) : null
     ]);
+    S.certificados = ce;
     const porU = (lista) => { const g = new Map(); for (const x of lista) { if (!g.has(x.user_id)) g.set(x.user_id, []); g.get(x.user_id).push(x); } return g; };
     const gS = porU(sc), gI = porU(it);
     S.todos = pf.filter(p => p.rol !== 'admin' || gS.has(p.id) || gI.has(p.id))
@@ -812,7 +880,9 @@ function vistaSeg() {
   <section class="band"><div class="in">
     <div class="cifras"><div><b>${filas.length}</b>participantes registrados</div><div><b>${activos.length}</b>con avance</div><div><b style="color:var(--mag)">${prom}%</b>avance promedio</div><div><b>${evs}</b>evaluaciones aprobadas</div></div>
     ${filas.length ? `<div class="tabla">${tabla}</div>` : tabla}<div id="detalle"></div>
-    ${S.editor ? `    <div class="admin"><h2>Cursos del portal</h2>
+    ${S.editor ? `    <div class="admin"><h2>Certificados emitidos</h2>
+      ${tablaCertificados()}</div>
+    <div class="admin"><h2>Cursos del portal</h2>
       <p>Cada curso se guarda en las tablas cursos, modulos, secciones, preguntas y opciones. Los participantes solo ven los cursos publicados.</p>
       <div class="scroll tabla"><table class="stack"><thead><tr><th>Curso</th><th>Estado</th><th>Acción</th></tr></thead><tbody>${listaCursos}</tbody></table></div>
       <p id="estDesc" role="status"></p>
@@ -836,6 +906,10 @@ function vistaSeg() {
   if ($('#ejJson')) $('#ejJson').textContent = JSON.stringify(ejemplo, null, 2);
   $('#bCopiarEj')?.addEventListener('click', async e => { try { await navigator.clipboard.writeText($('#ejJson').textContent); e.target.textContent = 'Copiado'; } catch { e.target.textContent = 'Selecciona el texto y cópialo'; } });
   $('#bAct').addEventListener('click', cargarSeguimiento);
+  $('#fCod')?.addEventListener('input', e => {
+    const t = e.target.value.trim().toLowerCase();
+    app.querySelectorAll('tr[data-cert]').forEach(tr => tr.hidden = !tr.dataset.cert.includes(t));
+  });
   app.querySelectorAll('button.lnk').forEach(b => b.addEventListener('click', () => { S.sel = b.dataset.id; detalle(filas); }));
   if (S.sel) detalle(filas);
   $('#fJson')?.addEventListener('change', subirCurso);
@@ -867,6 +941,13 @@ async function descargarCurso(b) {
   const errores = validar(data);
   est.className = errores.length ? 'err' : '';
   est.textContent = errores.length ? 'Se descargó, pero el portal no lo aceptaría al cargarlo: ' + errores.join(' ') : 'Curso descargado: ' + id + '.json';
+}
+function tablaCertificados() {
+  if (!S.certificados) return '<p>Para activar los certificados, ejecute supabase/certificados.sql en Supabase.</p>';
+  if (!S.certificados.length) return '<p>Todavía no se ha emitido ninguno.</p>';
+  return `<p><label class="selc">Verificar código o nombre <input id="fCod" type="search" placeholder="UPC-XXXX-XXXX" style="font:15px var(--fuente);min-height:42px;padding:6px 10px;border-radius:10px;border:1px solid var(--line)"></label></p>
+    <div class="scroll tabla"><table class="stack"><thead><tr><th>Código</th><th>Participante</th><th>Curso</th><th>Promedio</th><th>Emitido</th></tr></thead><tbody>${S.certificados.map(c =>
+    `<tr data-cert="${esc((c.codigo + ' ' + c.nombre).toLowerCase())}"><td style="white-space:nowrap"><code>${esc(c.codigo)}</code></td><td>${esc(c.nombre)}</td><td>${esc(c.curso_titulo)}</td><td>${c.promedio == null ? '—' : c.promedio + ' %'}</td><td>${esc(fechaCorta(Date.parse(c.emitido_en)))}</td></tr>`).join('')}</tbody></table></div>`;
 }
 function detalle(filas) {
   const f = filas.find(x => x.id === S.sel); const d = $('#detalle'); if (!d) return;
@@ -979,6 +1060,7 @@ async function ruta(inicial) {
     if (!S.cursos.some(c => c.id === cabeza)) { location.replace('#inicio'); return; }
     if (!await abrirCurso(cabeza) || yo !== S.nav) return;
     if (!resto) vistaInicio();
+    else if (resto === 'certificado') await vistaCertificado(yo);
     else {
       const m = [...S.curso.modulos].sort((a, b) => b.id.length - a.id.length).find(m => resto === m.id || resto.startsWith(m.id + '-'));
       if (!m) vistaInicio();
