@@ -797,7 +797,7 @@ body{width:297mm;height:209mm;font-family:"Segoe UI",system-ui,sans-serif;color:
 .f i{font-family:"Segoe Script","Brush Script MT",cursive;font-size:18pt;display:block}
 .f div{border-top:.3mm solid #0f1f3d;padding-top:1.5mm;font-size:9.5pt;font-weight:700}.f small{display:block;font-weight:400;color:#5b6b82}
 .sello{width:36mm;height:36mm;margin:auto;border-radius:50%;background:#0a5bd3;color:#fff;border:1.5mm double #fff;outline:.6mm solid #0a5bd3;display:grid;place-content:center;font-size:8pt;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
-.sello b{font-size:22pt;line-height:1}
+.sello b{display:block;font-size:20pt;line-height:1;margin:1mm 0 2.5mm}
 .pie{margin-top:4mm;font-size:9pt;color:#5b6b82}.pie code{font-size:11pt;font-weight:700;color:#0f1f3d;background:#eef4fd;padding:.5mm 2.5mm;border-radius:1mm}`;
 function htmlCertificado(c) {
   const msg = FELICITACION[c.curso_id] || '¡Felicitaciones! Empezaste, seguiste y terminaste, que es mucho más de lo que hace la mayoría con sus propósitos de año nuevo.';
@@ -813,7 +813,7 @@ function htmlCertificado(c) {
 <div class="datos">${dato(c.modulos, 'módulos superados')}${c.promedio == null ? '' : dato(c.promedio + ' %', 'promedio')}${dato(fechaCorta(Date.parse(c.terminado_en)), 'fecha de terminación')}</div>
 <div class="firmas">
 <div class="f"><i>Dolores de Cabeza</i><div>Dra. Dolores de Cabeza<small>Decana de Incidentes en Producción</small></div></div>
-<div class="sello">Aprobado<b>;</b>sin IA*</div>
+<div class="sello">Aprobado<b>{ ; }</b>sin IA*</div>
 <div class="f"><i>Kevin Null</i><div>Ing. Kevin Null<small>Rector y sobreviviente de despliegues los viernes</small></div></div></div>
 <div class="pie">Código de verificación <code>${esc(c.codigo)}</code> &nbsp;·&nbsp; *Confiamos en tu palabra.<br>Universidad ficticia. Reconocimiento interno de formación; no es un título académico.</div>
 </div></body></html>`;
