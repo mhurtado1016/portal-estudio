@@ -751,7 +751,7 @@ function vistaSeg() {
     `<tr><td><button class="lnk" data-id="${esc(f.id)}" style="border:0;padding:0;min-height:0;text-decoration:underline;text-align:start">${esc(f.nombre)}</button><small style="display:block;color:var(--mut)">${esc(f.email || '')}</small></td><td><span style="display:flex;gap:8px;align-items:center"><span class="bar" style="flex:1"><i style="width:${f.g.pct}%"></i></span><b>${f.g.pct}%</b></span></td><td>${f.g.mods} de ${S.curso.modulos.length}</td><td>${f.prom === null ? '—' : f.prom + '%'}</td><td>${esc(fecha(f.act))}</td></tr>`).join('')}</tbody></table></div>`
     : `<p>Aún no hay participantes registrados.</p>`;
   const selector = S.cursos.length > 1 ? `<label class="selc">Curso <select id="selCurso">${S.cursos.map(c => `<option value="${esc(c.id)}" ${c.id === S.curso.curso.id ? 'selected' : ''}>${esc(c.titulo)}${c.publicado ? '' : ' (oculto)'}</option>`).join('')}</select></label>` : `<span>${esc(S.curso.curso.titulo)}</span>`;
-  const listaCursos = S.cursos.map(c => `<tr><td><b>${esc(c.titulo)}</b><small style="display:block;color:var(--mut)">${esc(c.id)}${c.version ? ' · versión ' + esc(c.version) : ''}</small></td><td>${c.publicado ? 'Publicado' : 'Oculto'}</td><td><button class="tg" data-id="${esc(c.id)}" data-p="${c.publicado ? '0' : '1'}">${c.publicado ? 'Ocultar' : 'Publicar'}</button></td></tr>`).join('');
+  const listaCursos = S.cursos.map(c => `<tr><td><b>${esc(c.titulo)}</b><small style="display:block;color:var(--mut)">${esc(c.id)}${c.version ? ' · versión ' + esc(c.version) : ''}</small></td><td>${c.publicado ? 'Publicado' : 'Oculto'}</td><td><button class="tg" data-id="${esc(c.id)}" data-p="${c.publicado ? '0' : '1'}">${c.publicado ? 'Ocultar' : 'Publicar'}</button> <button class="dl" data-id="${esc(c.id)}">Descargar JSON</button></td></tr>`).join('');
   app.innerHTML = `<section class="band mh"><div class="in"><nav class="migas"><a href="${enl('')}">${esc(S.curso.curso.titulo)}</a><span>/</span><span>Seguimiento</span></nav><span class="eti">Seguimiento</span><h1>Avance del grupo</h1><div class="meta">${selector}${S.curso.curso.version ? `<span>versión ${esc(S.curso.curso.version)}</span>` : ''}<button id="bAct">Actualizar</button></div></div></section>
   <section class="band"><div class="in">
     <div class="cifras"><div><b>${filas.length}</b>participantes registrados</div><div><b>${activos.length}</b>con avance</div><div><b style="color:var(--mag)">${prom}%</b>avance promedio</div><div><b>${evs}</b>evaluaciones aprobadas</div></div>
@@ -759,6 +759,8 @@ function vistaSeg() {
     ${S.editor ? `    <div class="admin"><h2>Cursos del portal</h2>
       <p>Cada curso se guarda en las tablas cursos, modulos, secciones, preguntas y opciones. Los participantes solo ven los cursos publicados.</p>
       <div class="scroll tabla"><table class="stack"><thead><tr><th>Curso</th><th>Estado</th><th>Acción</th></tr></thead><tbody>${listaCursos}</tbody></table></div>
+      <p id="estDesc" role="status"></p>
+      <p>La descarga incluye todo el contenido actual del curso, también las respuestas correctas: guárdela en un lugar privado.</p>
       <h3 style="margin-top:26px">Agregar o actualizar un curso</h3>
       <p>Si el <code>curso.id</code> del archivo ya existe, el curso se actualiza y se conserva el avance; si es nuevo, se agrega como otro curso.</p>
       <p><label for="fJson"><b>Archivo JSON del curso</b></label><br><input type="file" id="fJson" accept="application/json,.json"></p>
@@ -788,6 +790,27 @@ function vistaSeg() {
     if (error) { b.disabled = false; aviso('No se pudo cambiar la publicación: ' + error.message); return; }
     await cargarCursos(); vistaSeg();
   }));
+  app.querySelectorAll('button.dl').forEach(b => b.addEventListener('click', () => descargarCurso(b)));
+}
+async function descargarCurso(b) {
+  const est = $('#estDesc'), id = b.dataset.id;
+  b.disabled = true; est.className = ''; est.textContent = 'Preparando la descarga…';
+  const { data, error } = await sb.rpc('exportar_curso', { p_id: id });
+  b.disabled = false;
+  if (error) {
+    est.className = 'err';
+    est.textContent = error.code === 'PGRST202'
+      ? 'Falta la función de exportación. Ejecute supabase/exportar_curso.sql en Supabase y vuelva a intentarlo.'
+      : 'No se pudo descargar el curso: ' + error.message;
+    return;
+  }
+  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: 'application/json' }));
+  const a = document.createElement('a'); a.href = url; a.download = id + '.json';
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  const errores = validar(data);
+  est.className = errores.length ? 'err' : '';
+  est.textContent = errores.length ? 'Se descargó, pero el portal no lo aceptaría al cargarlo: ' + errores.join(' ') : 'Curso descargado: ' + id + '.json';
 }
 function detalle(filas) {
   const f = filas.find(x => x.id === S.sel); const d = $('#detalle'); if (!d) return;
